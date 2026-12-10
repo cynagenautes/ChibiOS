@@ -23,6 +23,9 @@
  */
 
 #include "hal.h"
+#include "quantum.h"
+bool rtc_interrupt_source_flag = false;
+bool interrupt_source_flag     = false;
 
 /*===========================================================================*/
 /* Driver local definitions.                                                 */
@@ -62,10 +65,14 @@ OSAL_IRQ_HANDLER(Vector58) {
   uint32_t pr;
 
   OSAL_IRQ_PROLOGUE();
-
+  #ifdef  INTERRUPT_TRIGGER_0
+    interrupt_source_flag = true;
+  #endif
   pr = EXTI->PR;
   pr &= EXTI->IMR & (1U << 0);
   EXTI->PR = pr;
+
+
 
   exti_serve_irq(pr, 0);
 
@@ -83,10 +90,15 @@ OSAL_IRQ_HANDLER(Vector5C) {
   uint32_t pr;
 
   OSAL_IRQ_PROLOGUE();
-
+  #ifdef  INTERRUPT_TRIGGER_1
+    interrupt_source_flag = true;
+  #endif
   pr = EXTI->PR;
   pr &= EXTI->IMR & (1U << 1);
   EXTI->PR = pr;
+
+
+
 
   exti_serve_irq(pr, 1);
 
@@ -104,10 +116,14 @@ OSAL_IRQ_HANDLER(Vector60) {
   uint32_t pr;
 
   OSAL_IRQ_PROLOGUE();
-
+  #ifdef  INTERRUPT_TRIGGER_2
+    interrupt_source_flag = true;
+  #endif
   pr = EXTI->PR;
   pr &= EXTI->IMR & (1U << 2);
   EXTI->PR = pr;
+
+
 
   exti_serve_irq(pr, 2);
 
@@ -125,10 +141,14 @@ OSAL_IRQ_HANDLER(Vector64) {
   uint32_t pr;
 
   OSAL_IRQ_PROLOGUE();
-
+  #ifdef  INTERRUPT_TRIGGER_3
+    interrupt_source_flag = true;
+  #endif
   pr = EXTI->PR;
   pr &= EXTI->IMR & (1U << 3);
   EXTI->PR = pr;
+
+
 
   exti_serve_irq(pr, 3);
 
@@ -146,10 +166,15 @@ OSAL_IRQ_HANDLER(Vector68) {
   uint32_t pr;
 
   OSAL_IRQ_PROLOGUE();
-
+  #ifdef  INTERRUPT_TRIGGER_4
+    interrupt_source_flag = true;
+  #endif
   pr = EXTI->PR;
   pr &= EXTI->IMR & (1U << 4);
   EXTI->PR = pr;
+
+
+
 
   exti_serve_irq(pr, 4);
 
@@ -169,9 +194,44 @@ OSAL_IRQ_HANDLER(Vector9C) {
   OSAL_IRQ_PROLOGUE();
 
   pr = EXTI->PR;
+
+  #ifdef  INTERRUPT_TRIGGER_5
+    if(pr& (1<<5))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  #ifdef  INTERRUPT_TRIGGER_6
+    if(pr& (1<<6))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  #ifdef  INTERRUPT_TRIGGER_7
+    if(pr& (1<<7))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  #ifdef  INTERRUPT_TRIGGER_8
+    if(pr& (1<<8))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  #ifdef  INTERRUPT_TRIGGER_9
+    if(pr& (1<<9))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  
   pr &= EXTI->IMR & ((1U << 5) | (1U << 6) | (1U << 7) | (1U << 8) |
                      (1U << 9));
   EXTI->PR = pr;
+
+
+
 
   exti_serve_irq(pr, 5);
   exti_serve_irq(pr, 6);
@@ -199,6 +259,40 @@ OSAL_IRQ_HANDLER(VectorE0) {
                      (1U << 14) | (1U << 15));
   EXTI->PR = pr;
 
+  #ifdef  INTERRUPT_TRIGGER_10
+    if(pr& (1<<10))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  #ifdef  INTERRUPT_TRIGGER_11
+    if(pr& (1<<11))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  #ifdef  INTERRUPT_TRIGGER_12
+    if(pr& (1<<12))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  #ifdef  INTERRUPT_TRIGGER_13
+    if(pr& (1<<13))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+  #ifdef  INTERRUPT_TRIGGER_14
+    if(pr& (1<<14))
+    {
+      interrupt_source_flag = true;
+    }
+  #endif
+
+
+
+  
   exti_serve_irq(pr, 10);
   exti_serve_irq(pr, 11);
   exti_serve_irq(pr, 12);
@@ -252,4 +346,38 @@ void irqDeinit(void) {
 #endif
 }
 
-/** @} */
+
+OSAL_IRQ_HANDLER(VectorE4) {
+
+  OSAL_IRQ_PROLOGUE();
+
+
+  if( RTC->CRL & RTC_CRL_ALRF )
+  {
+
+    RTC->CRL &= ~RTC_CRL_ALRF;
+    EXTI->PR = 1<< 17;
+    RTC->CRL |= RTC_CRL_CNF;  
+    while(!(RTC->CRL & RTC_CRL_RTOFF));
+  
+
+    RCC->APB1ENR |= RCC_APB1ENR_BKPEN; 
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    PWR->CR |= PWR_CR_DBP;
+
+    RTC->CRL |= RTC_CRL_CNF;       //Configuration Flag  
+    RTC->CNTL = 0x00;   //时间时15s
+    RTC->CRL &= ~RTC_CRL_CNF; 
+    while(!(RTC->CRL & RTC_CRL_RTOFF));  //RTC operation OFF 
+
+
+    RTC->CRL &= ~RTC_CRL_CNF; 
+  }
+
+  rtc_interrupt_source_flag = true;
+  
+  OSAL_IRQ_EPILOGUE();
+}
+
+
+
